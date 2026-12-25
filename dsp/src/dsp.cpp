@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // dsp.cpp: Multiverb's knobs mapped onto the reverb engine (reverb.h), and the dry/wet mix.
 //
 // The reverb is a loop with a fixed loss per pass, set by Decay, plus HF and LF damping losses

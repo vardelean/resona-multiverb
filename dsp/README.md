@@ -63,3 +63,7 @@ your dry signal is not interrupted. All knobs keep their settings when you chang
 - 0.3.0: Four modes: Warm Plate (the former Plate 1), Long Plate, Short Plate and Silver Plate. New Motion knob, and a less regular movement in the tail. The controls are reordered: Mode, Decay, Size and Mix on page 1.
 - 0.2.0: Decay, Size, HF Damp, LF Damp and Mix behave like a real plate: the decay grows with Size, Decay 10 no longer runs away, and Mix adds reverb without dropping the dry signal. New defaults.
 - 0.1.0: First version: the Plate 1 mode.
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE). Built against the Resona SDK (GPL-3.0).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // ui.cpp: the screen. One knob per parameter, four to a page.
 //
 //   SELECTOR  turn: move the selection       click: next page

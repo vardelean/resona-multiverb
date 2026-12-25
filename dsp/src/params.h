@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // params.h: the parameters of Multiverb, in one place.
 //
 // One name in the enum and one line in kParams per parameter, in the same order (at most 12).

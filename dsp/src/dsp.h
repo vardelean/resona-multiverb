@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // dsp.h: what the algorithm remembers, and the entry points main.cpp calls.
 #ifndef DSP_H
 #define DSP_H

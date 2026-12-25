@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // ui.h: the screen and the two encoders.
 #ifndef UI_H
 #define UI_H

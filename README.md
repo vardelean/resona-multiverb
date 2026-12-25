@@ -15,12 +15,18 @@ Controls: Mode, Pre-delay, Decay, Size, Mix, HF Damp, LF Damp, Motion and Rate (
 HF Damp is Air and LF Damp is Shimmer). See [dsp/README.md](dsp/README.md) for what each mode
 and control does.
 
+**Multiverb App** (`box/`) turns the Box into a dedicated Multiverb pedal: choose a reverb
+from a list, then adjust it on two pages of large controls; every reverb keeps its own
+settings. See [box/README.md](box/README.md).
+
 ## Repository Structure
 
 ```
 dsp/      Sound Module (org.vard.multiverb)
           src/reverb.h   the reverb engine and the voicing of each mode
           src/dsp.cpp    the controls mapped onto the engine, and the dry/wet mix
+box/      Box App (org.vard.multiverb-app): reverb list and control panel
+          src/app.cpp
 LICENSE
 ```
 
@@ -31,6 +37,9 @@ cd dsp
 resona-lab build .
 resona-lab check .
 resona-lab pack build .        # -> dsp/build/org-vard-multiverb.rpk
+
+cd ../box
+resona-lab app build .         # -> box/build/org-vard-multiverb-app.rpk
 ```
 
 Requires LIVTRA Creator Lab with the Resona SDK 1.0.0 (Platform API 1, RBX1 target).

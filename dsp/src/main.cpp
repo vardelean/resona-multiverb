@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // main.cpp: the glue between the module interface and the code.
 //
 //   dsp.cpp    the algorithm: dsp_init, dsp_param, dsp_process

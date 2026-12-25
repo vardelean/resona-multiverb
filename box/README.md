@@ -1,0 +1,74 @@
+# Multiverb App
+
+Turns the Resona Box into a dedicated Multiverb reverb pedal. Pick a reverb from a list:
+four plates, seven rooms and halls, a spring, a cloud and a shimmer. Then adjust it with
+eight large controls on two pages of four. Each reverb remembers its own settings.
+
+## How to use it
+
+1. Install the **Multiverb** effect pack (`org.vard.multiverb`) on your Box first. This App
+   plays it. Without it the guitar plays dry and the screen says **NO PACK**.
+2. Install this App. The Box starts in it, on the reverb you used last.
+3. **Choose a reverb:** hold the top encoder (SELECTOR) to open the reverb list. Turn it to move
+   through the list, and push it to choose a reverb. The control panel then opens.
+4. **Adjust it:** turn the top encoder to pick a control. Push it, turn it to change the value,
+   then push it again when you are done. You can also turn the footswitch encoder: it changes
+   the chosen control straight away.
+5. Press the footswitch to switch the reverb on or off.
+
+This App replaces the Box's usual screens. While it is installed there is no preset browsing,
+no settings pages and no factory chain (amp, NAM, cab). Installing another App, such as the
+factory App, brings them back.
+
+Everything is saved automatically about a second and a half after you stop turning: each
+reverb's settings, the reverb that is playing and the on/off state. They come back the next
+time you power on. Switching to another reverb and back brings back its settings as you left
+them.
+
+USB and Bluetooth audio still play through to the output.
+
+## Controls
+
+| Control | Reverb list | Control panel |
+| --- | --- | --- |
+| SELECTOR (top) turn | Move through the reverbs | Pick a control (amber frame). Going past the fourth control moves to the other page. While editing, change the value |
+| SELECTOR push | Choose the highlighted reverb and open its panel | Start editing the chosen control (its tile turns amber); push again to finish |
+| SELECTOR hold | Back to the panel without changing the reverb | Open the reverb list |
+| Footswitch (ENC2) press | Reverb on / off | Reverb on / off (bypass: the guitar plays dry). It switches as soon as the switch goes down |
+| Footswitch (ENC2) turn | Move through the reverbs | Change the chosen control |
+
+In the list, the reverb that is playing has a cyan dot. On the panel, the reverb's name at the
+top has a small arrow: hold the top encoder to open the list. The two small squares at the top
+show which page you are on.
+
+| On screen | What it does |
+| --- | --- |
+| MIX | How much reverb you hear against the dry guitar, 0–100 % |
+| DECAY | How long the reverb lasts, 0–10 |
+| SIZE | Size of the space, ×0.5 to ×2. A larger size also lengthens the decay |
+| PRE-DELAY | Gap before the reverb starts, 0–300 ms. It moves in 1 ms steps up to 50 ms, then in 5 ms steps |
+| HF DAMP | How fast the treble dies away, 0–10 |
+| LF DAMP | How the bass decays, 0–10 |
+| MOTION | Depth of the slow movement in the tail, 0–10 (0 = still) |
+| RATE | Speed of that movement, ×0.25 to ×4 of the reverb's own speed |
+
+In **Shimmer**, the first page shows MIX, DECAY, **SHIMMER** and **AIR**, and the second page
+SIZE, PRE-DELAY, MOTION and RATE:
+
+| On screen | What it does |
+| --- | --- |
+| SHIMMER | How much of the octave-up shimmer is fed back into the reverb, 0–10 |
+| AIR | Brightness of the shimmer. Above 5 the octaves also build up more strongly |
+| MOTION | In Shimmer it also adds a gentle vibrato to the shimmer |
+
+The status box at the top right shows **ON**, **BYPASS** or **NO PACK**. In the Resona Lab
+preview it shows **PREVIEW**: the preview runs the screens and controls, but the reverb itself
+only plays on the Box.
+
+## Changes
+
+- 0.1.0: First version.
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE). Built against the Resona SDK (GPL-3.0).

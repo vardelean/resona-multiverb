@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // reverb.h: the shared reverb engine. Every mode (kModes) uses it with its own Voicing.
 //
 // Signal path (mono):
