@@ -102,7 +102,7 @@ turn a knob on the Box and the editor follows, and what you change in the editor
 the Box as usual.
 
 - **Computer:** connect the Box by USB and open the editor in Chrome or Edge (they have Web
-  MIDI). Click **Connect** and allow MIDI access. Close Resona Lab or any other program that
+  MIDI): https://vardelean.github.io/resona-multiverb/ Click **Connect** and allow MIDI access. Close Resona Lab or any other program that
   uses the Box's MIDI port first: on Windows only one program can use it at a time.
 - **Phone:** open the editor in the companion app and connect the Box over Bluetooth there.
 

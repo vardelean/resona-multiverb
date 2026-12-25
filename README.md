@@ -19,6 +19,10 @@ and control does.
 from a list, then adjust it on two pages of large controls; every reverb keeps its own
 settings. See [box/README.md](box/README.md).
 
+**Multiverb Editor** (`box/controller/`): the whole pedal on a computer or phone screen, over
+MIDI. Open it in Chrome or Edge with the Box connected by USB:
+https://vardelean.github.io/resona-multiverb/ (add `?demo=1` to try it without a Box).
+
 ## Repository Structure
 
 ```
@@ -27,6 +31,7 @@ dsp/      Sound Module (org.vard.multiverb)
           src/dsp.cpp    the controls mapped onto the engine, and the dry/wet mix
 box/      Box App (org.vard.multiverb-app): reverb list and control panel
           src/app.cpp
+          controller/   the Multiverb Editor (web and mobile)
 LICENSE
 ```
 
