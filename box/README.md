@@ -2,7 +2,8 @@
 
 Turns the Resona Box into a dedicated Multiverb reverb pedal. Pick a reverb from a list:
 four plates, seven rooms and halls, a spring, a cloud and a shimmer. Then adjust it with
-eight large controls on two pages of four. Each reverb remembers its own settings.
+eight large controls on two pages of four. Each reverb remembers its own settings. Over MIDI,
+Program Change picks the reverb and CCs set the controls.
 
 ## How to use it
 
@@ -15,6 +16,8 @@ eight large controls on two pages of four. Each reverb remembers its own setting
    then push it again when you are done. You can also turn the footswitch encoder: it changes
    the chosen control straight away.
 5. Press the footswitch to switch the reverb on or off.
+6. **MIDI:** choose **MIDI** at the end of the reverb list to set the channel and see which
+   messages do what (see [MIDI](#midi) below).
 
 This App replaces the Box's usual screens. While it is installed there is no preset browsing,
 no settings pages and no factory chain (amp, NAM, cab). Installing another App, such as the
@@ -65,8 +68,34 @@ The status box at the top right shows **ON**, **BYPASS** or **NO PACK**. In the 
 preview it shows **PREVIEW**: the preview runs the screens and controls, but the reverb itself
 only plays on the Box.
 
+## MIDI
+
+The App listens on USB MIDI, Bluetooth MIDI and the MIDI jack (where your Box has one), on
+the Box's MIDI channel. Set the channel on the **MIDI** page: choose **MIDI** under SETUP at the
+end of the reverb list, turn either encoder to change it (OMNI or 1–16), and push or hold the top
+encoder to go back. It is the Box's own MIDI channel setting, so it is kept when you power off.
+
+| Message | What it does |
+| --- | --- |
+| Program Change 1–14 | Chooses the reverb, in list order: 1 Warm Plate … 4 Silver Plate, 5 Small Room … 11 Slapback, 12 Spring, 13 Cloud, 14 Shimmer. It plays with its own saved settings |
+| CC 14 | MIX |
+| CC 15 | DECAY |
+| CC 16 | SIZE |
+| CC 17 | PRE-DELAY |
+| CC 18 | HF DAMP (AIR in Shimmer) |
+| CC 19 | LF DAMP (SHIMMER in Shimmer) |
+| CC 20 | MOTION |
+| CC 21 | RATE |
+| CC 22 | Reverb on / off: 64–127 on, 0–63 bypass |
+| CC 23 | Chooses the reverb by value: 0 Warm Plate … 13 Shimmer |
+
+CC values 0–127 cover each control's whole range. CCs act on the reverb that is playing, and
+the change is saved with it, just as if you had turned the knob. Programs are counted from 1,
+as most controllers show them; if yours counts from 0, Program 0 is Warm Plate.
+
 ## Changes
 
+- 0.2.0: MIDI control: Program Change chooses the reverb, CC 14–23 set the controls, on/off and the reverb. New MIDI page (SETUP at the end of the reverb list) to set the channel.
 - 0.1.0: First version.
 
 ## License

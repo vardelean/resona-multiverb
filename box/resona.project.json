@@ -1,9 +1,9 @@
 {
   "name": "Multiverb App",
   "id": "org.vard.multiverb-app",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 1,
-  "description": "Turns RESONA BOX into a dedicated Multiverb reverb pedal: pick a reverb from a list, then adjust it on two pages of four large controls. Settings are saved for each reverb. Needs the Multiverb Sound Module.",
+  "description": "Turns RESONA BOX into a dedicated Multiverb reverb pedal: pick a reverb from a list, then adjust it on two pages of four large controls. Settings are saved for each reverb. MIDI: Program Change picks the reverb, CCs set the controls. Needs the Multiverb Sound Module.",
   "kind": "app",
   "sources": [
     "src/app.cpp"

@@ -6,14 +6,17 @@
 //   - two screens: a list of the reverbs, and a panel with the chosen reverb's controls on two
 //     pages of four
 //   - each reverb keeps its own settings; everything is saved automatically
+//   - MIDI (USB, Bluetooth, MIDI jack): Program Change chooses the reverb, CCs set the controls,
+//     on the Box's MIDI channel; a MIDI page shows the channel and the map
 //   - without the pack installed, plays the guitar dry and says why on the screen
 //
 // Encoder 1 (SELECTOR, top):
 //   list:  turn = move through the reverbs, click = choose one, hold = back to the panel
+//   MIDI page: turn = MIDI channel, click or hold = back to the list
 //   panel: turn = choose a control (pages follow), or change it while editing
 //          click = start / finish editing, hold = open the list
 // Encoder 2 (footswitch): press = effect on/off (bypass), as the switch goes down;
-//   turn = change the chosen control directly (panel) or move through the list
+//   turn = change the chosen control directly (panel), move through the list, or the channel
 #include <resona/platform.h>
 #include <resona/ui.h>
 #include <resona/effects.hpp>
@@ -44,9 +47,22 @@ const char *const kModeName[kModes] = {
     "STUDIO", "HALL", "LARGE HALL", "CAVERN", "SLAPBACK", "SPRING", "CLOUD", "SHIMMER"};
 constexpr uint32_t kShimmer = 13;
 
-constexpr uint32_t kGroups = 3;
-const char *const kGroupName[kGroups] = {"PLATES", "ROOMS AND HALLS", "SPECIAL"};
-const uint8_t kGroupFirst[kGroups + 1] = {0, 4, 11, kModes};
+// The list: the reverbs, then the MIDI page.
+constexpr uint32_t kMidiItem = kModes;
+constexpr uint32_t kItems = kModes + 1;
+constexpr uint32_t kGroups = 4;
+const char *const kGroupName[kGroups] = {"PLATES", "ROOMS AND HALLS", "SPECIAL", "SETUP"};
+const uint8_t kGroupFirst[kGroups + 1] = {0, 4, 11, kModes, kItems};
+
+const char *item_name(uint32_t i) { return i < kModes ? kModeName[i] : "MIDI"; }
+
+// MIDI: CCs kCcFirst.. set these controls (the same in every reverb), then on/off and the reverb.
+constexpr uint8_t kCcFirst = 14;
+constexpr uint32_t kCcControls = 8;
+const uint8_t kCcParam[kCcControls] = {P_MIX, P_DECAY, P_SIZE, P_PREDELAY,
+                                       P_HF_DAMP, P_LF_DAMP, P_MOTION, P_RATE};
+constexpr uint8_t kCcOnOff = kCcFirst + kCcControls;   // 64-127 on, 0-63 bypass
+constexpr uint8_t kCcReverb = kCcOnOff + 1;            // 0-13: the reverb, in list order
 
 // The panel: eight controls on two pages of four, in the order shown.
 constexpr uint32_t kSlots = 8;
@@ -69,18 +85,19 @@ struct Saved {
     uint8_t mode, on, slot, reserved;
 };
 
-enum Screen : int { kPanel, kList };
+enum Screen : int { kPanel, kList, kMidi };
 
 struct State {
     Saved s;
     int owned;              // the App owns audio (effects_begin succeeded)
     int ready;              // Multiverb runs in the graph
     int error;              // why not, when not ready
-    int screen;             // kPanel or kList
+    int screen;             // kPanel, kList or kMidi
     int editing;            // panel: Encoder 1 turns change the chosen control
-    uint32_t cursor;        // list: the highlighted reverb
+    uint32_t cursor;        // list: the highlighted item
     int32_t scroll;         // list: the first entry shown
     int map[P_COUNT];       // our parameter -> the pack's parameter index
+    int32_t midi_ch;        // the Box's MIDI channel: 0 = omni, 1..16
     int dirty;
 };
 
@@ -404,7 +421,7 @@ void draw_panel(const State *st, const resona_ui *ui)
 // The list's rows: a heading before each group, then its reverbs. It scrolls by whole rows.
 constexpr int32_t kRowH = 24, kHeadH = 18;
 constexpr int32_t kListTop = kHeaderH + 2;
-constexpr uint32_t kEntries = kGroups + kModes;
+constexpr uint32_t kEntries = kGroups + kItems;
 
 // Entry e of the list: a heading (returns -1 - group) or a reverb (returns its index).
 int32_t entry(uint32_t e)
@@ -469,7 +486,7 @@ void draw_list(const State *st, const resona_ui *ui)
         }
         // The reverb that is playing: a cyan dot.
         if (playing) resona_ui_ellipse_fill(ui, 18, y + kRowH / 2, 4, 4, st->s.on ? kCyan : kDim);
-        ui->text(ui->ctx, 32, y + 5, 2, cur ? kAmber : (playing ? kInk : kTrack), kModeName[m]);
+        ui->text(ui->ctx, 32, y + 5, 2, cur ? kAmber : (playing ? kInk : kTrack), item_name(m));
     }
 
     // Scroll bar on the right: where the visible rows sit in the whole list.
@@ -478,6 +495,48 @@ void draw_list(const State *st, const resona_ui *ui)
     const int32_t t1 = kListTop + h * (int32_t)e / (int32_t)kEntries;
     ui->rect(ui->ctx, 312, kListTop, 3, h, kFaint);
     ui->rect(ui->ctx, 312, t0, 3, t1 - t0, kAmber);
+}
+
+// --- MIDI page -----------------------------------------------------------------------------
+
+void draw_midi(const State *st, const resona_ui *ui)
+{
+    ui->text(ui->ctx, 8, 5, 2, kAmber, "MIDI");
+
+    // The channel: the one thing to change here.
+    const int32_t y = kHeaderH + 1;
+    ui->rect(ui->ctx, 1, y, 318, 42, kTileSel);
+    resona_ui_frame(ui, 1, y, 318, 42, 2, kAmber);
+    ui->text(ui->ctx, 10, y + 15, 2, kAmber, "CHANNEL");
+    char buf[8];
+    if (st->midi_ch == 0) P->format(buf, sizeof buf, "OMNI");
+    else P->format(buf, sizeof buf, "%d", (int)st->midi_ch);
+    ui->text(ui->ctx, 110, y + 10, 3, kInk, buf);
+    ui->text(ui->ctx, 214, y + 18, 1, kDim, "TURN TO CHANGE");
+
+    // The map, for reference.
+    char line[40];
+    int32_t ty = y + 52;
+    ui->text(ui->ctx, 10, ty, 1, kInk, "PROGRAM 1-14");
+    ui->text(ui->ctx, 100, ty, 1, kDim, "CHOOSES THE REVERB (LIST ORDER)");
+    ty += 16;
+    for (uint32_t k = 0; k < kCcControls; ++k) {
+        const uint32_t p = kCcParam[k];
+        const int32_t x = k < 4 ? 10 : 165, yy = ty + (int32_t)(k % 4) * 13;
+        P->format(line, sizeof line, "CC%d", (int)(kCcFirst + k));
+        ui->text(ui->ctx, x, yy, 1, kInk, line);
+        if (p == P_HF_DAMP) P->format(line, sizeof line, "HF DAMP / AIR");
+        else if (p == P_LF_DAMP) P->format(line, sizeof line, "LF DAMP / SHIMMER");
+        else P->format(line, sizeof line, "%s", kParams[p].name);
+        ui->text(ui->ctx, x + 30, yy, 1, kDim, line);
+    }
+    ty += 4 * 13 + 3;
+    P->format(line, sizeof line, "CC%d", (int)kCcOnOff);
+    ui->text(ui->ctx, 10, ty, 1, kInk, line);
+    ui->text(ui->ctx, 40, ty, 1, kDim, "ON/OFF (64+ ON)");
+    P->format(line, sizeof line, "CC%d", (int)kCcReverb);
+    ui->text(ui->ctx, 165, ty, 1, kInk, line);
+    ui->text(ui->ctx, 195, ty, 1, kDim, "REVERB 0-13");
 }
 
 void draw(State *st)
@@ -489,6 +548,7 @@ void draw(State *st)
 
     ui->clear(ui->ctx, kBg);
     if (st->screen == kList) draw_list(st, ui);
+    else if (st->screen == kMidi) draw_midi(st, ui);
     else draw_panel(st, ui);
     draw_chip(st, ui);
     draw_problem(st, ui);
@@ -533,7 +593,7 @@ void choose_slot(State *st, int32_t detents)
 void move_cursor(State *st, int32_t detents)
 {
     const int32_t n = (int32_t)st->cursor + detents;
-    st->cursor = (uint32_t)(n < 0 ? 0 : (n >= (int32_t)kModes ? kModes - 1 : n));
+    st->cursor = (uint32_t)(n < 0 ? 0 : (n >= (int32_t)kItems ? kItems - 1 : n));
     scroll_to_cursor(st);
 }
 
@@ -546,22 +606,80 @@ void open_list(State *st)
     scroll_to_cursor(st);
 }
 
-// Choose a reverb: it plays with its own remembered settings, and the panel opens.
-void choose_mode(State *st, uint32_t m)
+// Switch to a reverb: it plays with its own remembered settings.
+void set_mode(State *st, uint32_t m)
 {
-    if (m != st->s.mode) {
-        st->s.mode = (uint8_t)m;
-        send_all(st);
-        save_later();
+    if (m >= kModes || m == st->s.mode) return;
+    st->s.mode = (uint8_t)m;
+    send_all(st);
+    save_later();
+}
+
+// The list's push: a reverb opens its panel, MIDI its page.
+void choose_item(State *st, uint32_t i)
+{
+    if (i == kMidiItem) {
+        st->screen = kMidi;
+        return;
     }
+    set_mode(st, i);
     st->screen = kPanel;
 }
 
-void toggle_bypass(State *st)
+void change_channel(State *st, int32_t detents)
 {
-    st->s.on = st->s.on ? 0 : 1;
+    const int32_t n = st->midi_ch + detents;
+    const int32_t ch = n < 0 ? 0 : (n > 16 ? 16 : n);
+    if (ch != st->midi_ch && P->setting_set(RESONA_SETTING_MIDI_CHANNEL, ch) == RESONA_OK) st->midi_ch = ch;
+}
+
+void read_channel(State *st)
+{
+    int32_t v = 0;
+    st->midi_ch = P->setting_get(RESONA_SETTING_MIDI_CHANNEL, &v) == RESONA_OK && v >= 0 && v <= 16 ? v : 0;
+}
+
+void set_on(State *st, int on)
+{
+    if ((st->s.on != 0) == (on != 0)) return;
+    st->s.on = on ? 1 : 0;
     route(st);
     save_later();
+}
+
+void toggle_bypass(State *st) { set_on(st, !st->s.on); }
+
+// A MIDI message on our channel: Program Change, or one of our CCs.
+void handle_midi(State *st, const uint8_t *m, uint32_t len)
+{
+    if (len < 2 || m[0] < 0x80 || m[0] >= 0xF0) return;   // channel messages only
+    if (st->midi_ch != 0 && (int32_t)(m[0] & 0x0F) + 1 != st->midi_ch) return;
+    const uint32_t type = m[0] & 0xF0u;
+    if (type == 0xC0) {
+        set_mode(st, m[1]);
+    } else if (type == 0xB0 && len >= 3) {
+        const uint32_t cc = m[1], v = m[2];
+        if (cc >= kCcFirst && cc < kCcFirst + kCcControls) {
+            const uint32_t p = kCcParam[cc - kCcFirst];
+            const float t = (float)v / 127.0f;
+            float &x = st->s.value[st->s.mode][p];
+            x = p == P_RATE ? kParams[p].min * exp2f_small(t * log2f_small(kParams[p].max / kParams[p].min))
+                            : kParams[p].min + t * (kParams[p].max - kParams[p].min);
+            x = clampf(x, kParams[p].min, kParams[p].max);
+            send_param(st, p);
+            save_later();
+        } else if (cc == kCcOnOff) {
+            set_on(st, v >= 64);
+        } else if (cc == kCcReverb) {
+            set_mode(st, v);
+        } else {
+            return;
+        }
+    } else {
+        return;
+    }
+    set_led(st);
+    st->dirty = 1;
 }
 
 void handle_input(State *st, const resona_event &in)
@@ -569,8 +687,11 @@ void handle_input(State *st, const resona_event &in)
     if (in.input == RESONA_INPUT_SELECTOR) {
         if (st->screen == kList) {
             if (in.kind == RESONA_EVENT_TURN) move_cursor(st, in.value);
-            else if (in.kind == RESONA_EVENT_CLICK) choose_mode(st, st->cursor);
+            else if (in.kind == RESONA_EVENT_CLICK) choose_item(st, st->cursor);
             else if (in.kind == RESONA_EVENT_LONG) st->screen = kPanel;
+        } else if (st->screen == kMidi) {
+            if (in.kind == RESONA_EVENT_TURN) change_channel(st, in.value);
+            else st->screen = kList;   // push or hold: back to the list
         } else {
             if (in.kind == RESONA_EVENT_TURN) {
                 if (st->editing) adjust(st, in.value);
@@ -586,6 +707,7 @@ void handle_input(State *st, const resona_event &in)
             toggle_bypass(st);
         } else if (in.kind == RESONA_EVENT_TURN) {
             if (st->screen == kList) move_cursor(st, in.value);
+            else if (st->screen == kMidi) change_channel(st, in.value);
             else adjust(st, in.value);
         }
     }
@@ -605,6 +727,7 @@ int init(void *state, const resona_platform *platform)
     // The footswitch acts as it goes down, like a stomp switch.
     P->input_config(RESONA_INPUT_CUSTOMIZE, RESONA_INPUT_PRESS_ON_DOWN);
     st->screen = kPanel;
+    read_channel(st);
     setup_audio(st);
     set_led(st);
     st->dirty = 1;
@@ -618,12 +741,16 @@ void event(void *state, const resona_app_event *ev)
     case RESONA_APP_EV_INPUT:
         handle_input(st, ev->u.input);
         break;
+    case RESONA_APP_EV_MIDI:
+        handle_midi(st, ev->u.midi.data, ev->u.midi.len);
+        break;
     case RESONA_APP_EV_TIMER:
         if (ev->u.timer.id == kTimerSave) P->app_store_write(0, &st->s, sizeof st->s);
         break;
     case RESONA_APP_EV_CHANGED:
         // The pack was installed while we run: pick it up.
         if (ev->u.changed.what == RESONA_CHANGED_MODELS && !st->ready) setup_audio(st);
+        if (ev->u.changed.what == RESONA_CHANGED_GLOBAL) read_channel(st);
         st->dirty = 1;
         break;
     default:
