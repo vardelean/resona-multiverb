@@ -3,7 +3,8 @@
 Turns the Resona Box into a dedicated Multiverb reverb pedal. Pick a reverb from a list:
 four plates, seven rooms and halls, a spring, a cloud and a shimmer. Then adjust it with
 eight large controls on two pages of four. Each reverb remembers its own settings. Over MIDI,
-Program Change picks the reverb and CCs set the controls.
+Program Change picks the reverb and CCs set the controls, and the **Multiverb Editor** shows
+everything on a computer or phone screen.
 
 ## How to use it
 
@@ -93,8 +94,25 @@ CC values 0–127 cover each control's whole range. CCs act on the reverb that i
 the change is saved with it, just as if you had turned the knob. Programs are counted from 1,
 as most controllers show them; if yours counts from 0, Program 0 is Warm Plate.
 
+## Editor
+
+The Multiverb Editor shows the whole pedal on a computer or phone: the reverbs as buttons,
+the eight controls as large knobs, on/off and the MIDI channel. It follows the Box both ways:
+turn a knob on the Box and the editor follows, and what you change in the editor is saved on
+the Box as usual.
+
+- **Computer:** connect the Box by USB and open the editor in Chrome or Edge (they have Web
+  MIDI). Click **Connect** and allow MIDI access. Close Resona Lab or any other program that
+  uses the Box's MIDI port first: on Windows only one program can use it at a time.
+- **Phone:** open the editor in the companion app and connect the Box over Bluetooth there.
+
+Drag a knob up or down to turn it (hold Shift for fine steps), or use the mouse wheel or the
+arrow keys. Click a reverb to switch to it, and **ON** to bypass. The editor needs Multiverb App
+0.3.0 or later on the Box.
+
 ## Changes
 
+- 0.3.0: The Multiverb Editor (computer and phone) controls the App and follows it.
 - 0.2.0: MIDI control: Program Change chooses the reverb, CC 14–23 set the controls, on/off and the reverb. New MIDI page (SETUP at the end of the reverb list) to set the channel.
 - 0.1.0: First version.
 

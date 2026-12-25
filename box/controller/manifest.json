@@ -1,0 +1,26 @@
+{
+  "controllerVersion": "0.3.0",
+  "enabled": true,
+  "entries": {
+    "mobile": "mobile/index.html",
+    "web": "web/index.html"
+  },
+  "entry": "mobile/index.html",
+  "format": "clcontrol",
+  "id": "org.vard.multiverb-app.controller",
+  "interfaces": [
+    "web",
+    "mobile"
+  ],
+  "name": "Multiverb App",
+  "permissions": [
+    "midi"
+  ],
+  "target": {
+    "appId": "org.vard.multiverb-app",
+    "appName": "Multiverb App",
+    "appVersion": "0.3.0",
+    "protocolVersion": 1
+  },
+  "version": 1
+}

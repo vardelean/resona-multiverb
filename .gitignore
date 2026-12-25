@@ -20,3 +20,6 @@ __pycache__/
 
 # Logo layers (made by the local art/logo.py); only the covers are published.
 /dsp/images/logo-*.png
+
+# The controller's notes stay local.
+/box/controller/README.md

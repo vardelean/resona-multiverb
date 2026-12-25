@@ -8,6 +8,8 @@
 //   - each reverb keeps its own settings; everything is saved automatically
 //   - MIDI (USB, Bluetooth, MIDI jack): Program Change chooses the reverb, CCs set the controls,
 //     on the Box's MIDI channel; a MIDI page shows the channel and the map
+//   - an editor (web page or phone) speaks the SysEx protocol below and is sent the state
+//     whenever it changes
 //   - without the pack installed, plays the guitar dry and says why on the screen
 //
 // Encoder 1 (SELECTOR, top):
@@ -64,6 +66,19 @@ const uint8_t kCcParam[kCcControls] = {P_MIX, P_DECAY, P_SIZE, P_PREDELAY,
 constexpr uint8_t kCcOnOff = kCcFirst + kCcControls;   // 64-127 on, 0-63 bypass
 constexpr uint8_t kCcReverb = kCcOnOff + 1;            // 0-13: the reverb, in list order
 
+// Editor protocol, SysEx: F0 7D 4D 56 <version> <command> <data...> F7 (7D: non-commercial ID).
+//   editor -> box: 01 hello (the box answers with the state and keeps the editor informed)
+//                  02 p v0 v1 v2: set parameter p (1..8, the order of params.h) of the playing
+//                     reverb to v / 100, v = v0 | v1 << 7 | v2 << 14
+//                  03 m: reverb m (0..13)   04 b: on (1) / bypass (0)   05 c: MIDI channel (0 = omni)
+//   box -> editor: 10 m on ch, then parameters 1..8 of the playing reverb as v0 v1 v2 each
+constexpr uint8_t kSxId[3] = {0x7D, 0x4D, 0x56};   // 'M' 'V'
+constexpr uint8_t kSxVersion = 1;
+constexpr uint8_t kSxHello = 0x01, kSxSet = 0x02, kSxMode = 0x03, kSxOn = 0x04, kSxChannel = 0x05;
+constexpr uint8_t kSxState = 0x10;
+constexpr uint32_t kSxStateLen = 4 + 2 + 3 + 3 * (P_COUNT - 1) + 1;
+constexpr uint32_t kSxIntervalMs = 33;   // at most this often, while something changes
+
 // The panel: eight controls on two pages of four, in the order shown.
 constexpr uint32_t kSlots = 8;
 constexpr uint32_t kPerPage = 4;
@@ -98,6 +113,10 @@ struct State {
     int32_t scroll;         // list: the first entry shown
     int map[P_COUNT];       // our parameter -> the pack's parameter index
     int32_t midi_ch;        // the Box's MIDI channel: 0 = omni, 1..16
+    int ed_active;          // an editor said hello: keep it informed
+    uint32_t ed_port;       // where it is (RESONA_MIDI_*)
+    int ed_pending;         // the state changed since it was last sent
+    uint32_t ed_wait_ms;    // time left before the next send
     int dirty;
 };
 
@@ -626,12 +645,13 @@ void choose_item(State *st, uint32_t i)
     st->screen = kPanel;
 }
 
-void change_channel(State *st, int32_t detents)
+void set_channel(State *st, int32_t ch)
 {
-    const int32_t n = st->midi_ch + detents;
-    const int32_t ch = n < 0 ? 0 : (n > 16 ? 16 : n);
+    ch = ch < 0 ? 0 : (ch > 16 ? 16 : ch);
     if (ch != st->midi_ch && P->setting_set(RESONA_SETTING_MIDI_CHANNEL, ch) == RESONA_OK) st->midi_ch = ch;
 }
+
+void change_channel(State *st, int32_t detents) { set_channel(st, st->midi_ch + detents); }
 
 void read_channel(State *st)
 {
@@ -648,6 +668,74 @@ void set_on(State *st, int on)
 }
 
 void toggle_bypass(State *st) { set_on(st, !st->s.on); }
+
+// --- Editor (SysEx) ---------------------------------------------------------------------
+
+void send_state(State *st)
+{
+    uint8_t b[kSxStateLen];
+    uint32_t n = 0;
+    b[n++] = 0xF0;
+    for (uint32_t k = 0; k < 3; ++k) b[n++] = kSxId[k];
+    b[n++] = kSxVersion;
+    b[n++] = kSxState;
+    b[n++] = st->s.mode;
+    b[n++] = st->s.on;
+    b[n++] = (uint8_t)st->midi_ch;
+    for (uint32_t p = 1; p < P_COUNT; ++p) {
+        const int32_t v = iround(st->s.value[st->s.mode][p] * 100.0f);
+        const uint32_t u = v < 0 ? 0u : (uint32_t)v;
+        b[n++] = (uint8_t)(u & 0x7F);
+        b[n++] = (uint8_t)((u >> 7) & 0x7F);
+        b[n++] = (uint8_t)((u >> 14) & 0x7F);
+    }
+    b[n++] = 0xF7;
+    if (P->midi_send(st->ed_port, b, n) != RESONA_OK) st->ed_active = 0;   // gone: stop sending
+    st->ed_pending = 0;
+    st->ed_wait_ms = kSxIntervalMs;
+}
+
+void handle_sysex(State *st, uint32_t port, const uint8_t *m, uint32_t len)
+{
+    if (len < 7 || m[len - 1] != 0xF7 || m[1] != kSxId[0] || m[2] != kSxId[1] || m[3] != kSxId[2] ||
+        m[4] != kSxVersion) {
+        return;
+    }
+    const uint8_t *d = m + 6;
+    const uint32_t n = len - 7;   // data bytes
+    switch (m[5]) {
+    case kSxHello:
+        st->ed_active = 1;
+        st->ed_port = port;
+        send_state(st);
+        return;
+    case kSxSet:
+        if (n >= 4 && d[0] >= 1 && d[0] < P_COUNT) {
+            const uint32_t p = d[0];
+            const float v = (float)((uint32_t)d[1] | (uint32_t)d[2] << 7 | (uint32_t)d[3] << 14) * 0.01f;
+            st->s.value[st->s.mode][p] = clampf(v, kParams[p].min, kParams[p].max);
+            send_param(st, p);
+            save_later();
+        }
+        break;
+    case kSxMode:
+        if (n >= 1) set_mode(st, d[0]);
+        break;
+    case kSxOn:
+        if (n >= 1) set_on(st, d[0] != 0);
+        break;
+    case kSxChannel:
+        if (n >= 1) set_channel(st, d[0]);
+        break;
+    default:
+        return;
+    }
+    st->ed_active = 1;
+    st->ed_port = port;
+    st->ed_pending = 1;   // the answer: the state as it now is
+    set_led(st);
+    st->dirty = 1;
+}
 
 // A MIDI message on our channel: Program Change, or one of our CCs.
 void handle_midi(State *st, const uint8_t *m, uint32_t len)
@@ -742,7 +830,11 @@ void event(void *state, const resona_app_event *ev)
         handle_input(st, ev->u.input);
         break;
     case RESONA_APP_EV_MIDI:
-        handle_midi(st, ev->u.midi.data, ev->u.midi.len);
+        if (ev->u.midi.len > 0 && ev->u.midi.data[0] == 0xF0) {
+            handle_sysex(st, ev->u.midi.port, ev->u.midi.data, ev->u.midi.len);
+        } else {
+            handle_midi(st, ev->u.midi.data, ev->u.midi.len);
+        }
         break;
     case RESONA_APP_EV_TIMER:
         if (ev->u.timer.id == kTimerSave) P->app_store_write(0, &st->s, sizeof st->s);
@@ -758,9 +850,14 @@ void event(void *state, const resona_app_event *ev)
     }
 }
 
-void frame(void *state, uint32_t)
+void frame(void *state, uint32_t ms)
 {
     State *st = static_cast<State *>(state);
+    // Anything that redraws the screen may have changed the state: tell the editor, at a
+    // bounded rate.
+    if (st->dirty && st->ed_active) st->ed_pending = 1;
+    st->ed_wait_ms = st->ed_wait_ms > ms ? st->ed_wait_ms - ms : 0;
+    if (st->ed_pending && st->ed_active && st->ed_wait_ms == 0) send_state(st);
     if (st->dirty) draw(st);
 }
 
