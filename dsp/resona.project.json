@@ -1,0 +1,12 @@
+{
+  "name": "Multiverb",
+  "id": "org.vard.multiverb",
+  "version": "0.8.0",
+  "api": 1,
+  "description": "Multi-mode reverb for RESONA BOX: plates, rooms, halls, spring, cloud and shimmer.",
+  "sources": [
+    "src/dsp.cpp",
+    "src/ui.cpp",
+    "src/main.cpp"
+  ]
+}
