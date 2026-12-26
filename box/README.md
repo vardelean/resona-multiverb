@@ -6,6 +6,28 @@ eight large controls on two pages of four. Each reverb remembers its own setting
 Program Change picks the reverb and CCs set the controls, and the **Multiverb Editor** shows
 everything on a computer or phone screen.
 
+## The reverbs
+
+| Reverb | Sound |
+| --- | --- |
+| Warm Plate | A smooth plate with a full low-mid, a gently darkening top and a slow, subtle movement in the tail. About two seconds at the default settings. |
+| Long Plate | The Warm Plate, ringing about 1.7 times as long, with a little more movement. |
+| Short Plate | A smaller, tighter Warm Plate that builds up faster and dies in under half the time. |
+| Silver Plate | A lighter, brighter-sounding plate: the deep bass is cut, so the tail sits in the mids and the highs. It rings longer than Warm Plate at the same Decay, while its very top fades a little sooner. |
+| Small Room | A lively small room, about 0.8 s, with a quick cluster of early reflections and an even tone from bass to treble. |
+| Large Room | A big room, about 3 s in the mids, that blooms over its first 40 ms; the lows and highs die sooner than the mids. |
+| Studio | A studio ambience of about 1.5 s: a 60 ms gap, then clear early reflections and an even, open tail. |
+| Hall | A mid-size hall, about 2.7 s, with early reflections close behind the note. |
+| Large Hall | A large concert hall, about 8 s, with a 48 ms gap, distinct early reflections and a long tail that darkens as it fades. |
+| Cavern | A huge stone space: about 11 s in the mids and even longer in the bass, a strong first reflection after about 50 ms and a dark tail. |
+| Slapback | A short room with strong slap echoes around 37–45 ms behind the note. |
+| Spring | A spring reverb: a train of chirping, "boingy" echoes every 14 ms, where the highs arrive later than the lows, then a smooth tail about 3 s long. The tone is mid-focused, with little deep bass or top end. |
+| Cloud | A soft, dense wash that swells in about 60 ms after the note and floats for about 5 s, warmest in the mids, with no distinct echoes. |
+| Shimmer | A swelling, even reverb (about 2.7 s at the default settings) with a glowing halo an octave above your notes, and fainter ones two and three octaves up, that rise slowly as the tail rings. Its first page has **SHIMMER** (how much halo there is) and **AIR** (the brightness of the halo; above 5 the halo also gets much stronger). MOTION adds a slow vibrato to the halo. |
+
+The times are at the default settings; DECAY and SIZE change them in every reverb. All reverbs
+are level-matched, so the same MIX gives about the same amount of reverb in each.
+
 ## How to use it
 
 1. Install the **Multiverb** effect pack (`org.vard.multiverb`) on your Box first. This App
@@ -101,8 +123,11 @@ the eight controls as large knobs, on/off and the MIDI channel. It follows the B
 turn a knob on the Box and the editor follows, and what you change in the editor is saved on
 the Box as usual.
 
+**Open the editor: https://vardelean.github.io/resona-multiverb/** (add `?demo=1` to the
+address to try it without a Box).
+
 - **Computer:** connect the Box by USB and open the editor in Chrome or Edge (they have Web
-  MIDI): https://vardelean.github.io/resona-multiverb/ Click **Connect** and allow MIDI access. Close Resona Lab or any other program that
+  MIDI). Click **Connect** and allow MIDI access. Close Resona Lab or any other program that
   uses the Box's MIDI port first: on Windows only one program can use it at a time.
 - **Phone:** open the editor in the companion app and connect the Box over Bluetooth there.
 
@@ -112,6 +137,7 @@ arrow keys. Click a reverb to switch to it, and **ON** to bypass. The editor nee
 
 ## Changes
 
+- 0.3.1: The page lists the fourteen reverbs and what each sounds like.
 - 0.3.0: The Multiverb Editor (computer and phone) controls the App and follows it.
 - 0.2.0: MIDI control: Program Change chooses the reverb, CC 14–23 set the controls, on/off and the reverb. New MIDI page (SETUP at the end of the reverb list) to set the channel.
 - 0.1.0: First version.

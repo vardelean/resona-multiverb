@@ -19,7 +19,7 @@
   "target": {
     "appId": "org.vard.multiverb-app",
     "appName": "Multiverb App",
-    "appVersion": "0.3.0",
+    "appVersion": "0.3.1",
     "protocolVersion": 1
   },
   "version": 1
