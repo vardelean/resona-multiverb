@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Multiverb editor: reverb selector, eight knobs, on/off and MIDI channel. Used by both
+// The Multiverb editor: reverb selector, knobs, on/off and MIDI channel. Used by both
 // the web and the mobile page; the layout follows the screen width.
 import {EditorState} from './state.js';
 import {openDevice} from './device.js';
 import {target} from './target.js';
-import {GROUPS, MODES, PARAMS, P, formatValue, fromTravel, label, layout, toTravel} from './protocol.js';
+import {GROUPS, MODES, PARAMS, P, formatValue, fromTravel, layout, toTravel} from './protocol.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const START = -135, SWEEP = 270;   // the knob's travel, degrees from 12 o'clock
@@ -110,10 +110,10 @@ class Knob {
     });
   }
 
-  show(p, mode) {
+  show(p) {
     this.p = p;
     const d = PARAMS[p], v = this.state.values[p], t = toTravel(p, v);
-    const name = label(mode, p);
+    const name = d.name;
     this.label.textContent = name;
     this.num.textContent = formatValue(p, v);
     this.unit.textContent = d.unit;
@@ -208,7 +208,10 @@ export function mountEditor(root) {
     bypass.disabled = !ready;
     bypass.setAttribute('aria-pressed', state.on ? 'true' : 'false');
     const order = layout(state.mode);
-    knobs.forEach((k, i) => k.show(order[i], state.mode));
+    knobs.forEach((k, i) => {
+      k.root.hidden = i >= order.length;
+      if (i < order.length) k.show(order[i]);
+    });
     ch.value = String(state.channel);
     ch.disabled = !ready;
   }

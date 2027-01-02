@@ -35,12 +35,12 @@ resona_effect_handle g_verb;
 constexpr const char *kPackId = "org.vard.multiverb";
 // Used only when several versions of the pack are installed and the plain ID is ambiguous.
 // Keep it equal to "version" in ../dsp/resona.project.json.
-constexpr const char *kPackVersion = "0.8.0";
+constexpr const char *kPackVersion = "0.9.0";
 
 constexpr uint32_t kTimerSave = 1;
 constexpr uint32_t kSaveDelayMs = 1500;      // write storage once the knob has rested
 constexpr uint32_t kStoreMagic = 0x4D565242;  // 'MVRB'
-constexpr uint32_t kStoreVersion = 1;
+constexpr uint32_t kStoreVersion = 2;
 
 // The reverbs, in the pack's MODE order, and the groups the list shows them in.
 constexpr uint32_t kModes = 14;
@@ -62,7 +62,7 @@ const char *item_name(uint32_t i) { return i < kModes ? kModeName[i] : "MIDI"; }
 constexpr uint8_t kCcFirst = 14;
 constexpr uint32_t kCcControls = 8;
 const uint8_t kCcParam[kCcControls] = {P_MIX, P_DECAY, P_SIZE, P_PREDELAY,
-                                       P_HF_DAMP, P_LF_DAMP, P_MOTION, P_RATE};
+                                       P_TONE, P_SHIMMER, P_MOTION, P_RATE};
 constexpr uint8_t kCcOnOff = kCcFirst + kCcControls;   // 64-127 on, 0-63 bypass
 constexpr uint8_t kCcReverb = kCcOnOff + 1;            // 0-13: the reverb, in list order
 
@@ -79,14 +79,14 @@ constexpr uint8_t kSxState = 0x10;
 constexpr uint32_t kSxStateLen = 4 + 2 + 3 + 3 * (P_COUNT - 1) + 1;
 constexpr uint32_t kSxIntervalMs = 33;   // at most this often, while something changes
 
-// The panel: eight controls on two pages of four, in the order shown.
-constexpr uint32_t kSlots = 8;
+// The panel: the controls on two pages of four, in the order shown, the ones to reach for while
+// playing first. Shimmer has one more than the others.
+constexpr uint32_t kSlotsMax = 8;
 constexpr uint32_t kPerPage = 4;
-const uint8_t kLayout[kSlots] = {P_MIX, P_DECAY, P_SIZE, P_PREDELAY,
-                                 P_HF_DAMP, P_LF_DAMP, P_MOTION, P_RATE};
-// Shimmer puts its own two controls on the first page.
-const uint8_t kLayoutShimmer[kSlots] = {P_MIX, P_DECAY, P_LF_DAMP, P_HF_DAMP,
-                                        P_SIZE, P_PREDELAY, P_MOTION, P_RATE};
+const uint8_t kLayout[kSlotsMax - 1] = {P_MIX, P_DECAY, P_TONE, P_SIZE,
+                                        P_PREDELAY, P_MOTION, P_RATE};
+const uint8_t kLayoutShimmer[kSlotsMax] = {P_MIX, P_DECAY, P_TONE, P_SHIMMER,
+                                           P_SIZE, P_PREDELAY, P_MOTION, P_RATE};
 
 // How far one detent moves each parameter, in its own units, and the decimals shown.
 // RATE moves in equal ratios instead (kRateSteps detents per doubling).
@@ -144,6 +144,7 @@ bool streq(const char *a, const char *b)
 
 float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 int32_t iround(float v) { return (int32_t)(v >= 0.0f ? v + 0.5f : v - 0.5f); }
+bool near(float a, float b) { return a - b < 0.01f && b - a < 0.01f; }
 bool finite(float v) { return v == v && v > -1e30f && v < 1e30f; }
 
 // 2^x for the RATE steps, without a maths library (|x| is small).
@@ -172,16 +173,9 @@ float log2f_small(float v)
 }
 
 const uint8_t *layout(uint32_t mode) { return mode == kShimmer ? kLayoutShimmer : kLayout; }
+uint32_t slots(uint32_t mode) { return mode == kShimmer ? kSlotsMax : kSlotsMax - 1; }
 
 uint32_t param_at(const State *st, uint32_t slot) { return layout(st->s.mode)[slot]; }
-
-// The control's name in this reverb: Shimmer uses HF DAMP and LF DAMP as AIR and SHIMMER.
-const char *label(uint32_t mode, uint32_t p)
-{
-    if (mode == kShimmer && p == P_HF_DAMP) return "AIR";
-    if (mode == kShimmer && p == P_LF_DAMP) return "SHIMMER";
-    return kParams[p].name;
-}
 
 // Position of a value along its control's travel, 0..1 (RATE on a log scale).
 float travel(uint32_t p, float v)
@@ -242,7 +236,6 @@ void map_params(State *st)
                 break;
             }
         }
-        if (st->map[i] < 0 && count == P_COUNT) st->map[i] = (int)i;  // same table, same order
     }
 }
 
@@ -290,14 +283,30 @@ void defaults(Saved &s)
     s.reserved = 0;
 }
 
+// Settings saved by App 0.3 (version 1): TONE was HF DAMP (the other way round; in Shimmer, AIR)
+// and SHIMMER was LF DAMP outside Shimmer. A control left at its old default takes the new one.
+void upgrade(Saved &s)
+{
+    for (uint32_t m = 0; m < kModes; ++m) {
+        float *v = s.value[m];
+        const float hf = v[P_TONE];
+        v[P_TONE] = near(hf, 4.8f) ? kParams[P_TONE].def : (m == kShimmer ? hf : 10.0f - hf);
+        if (m != kShimmer) v[P_SHIMMER] = kParams[P_SHIMMER].def;
+        if (near(v[P_MOTION], 6.7f)) v[P_MOTION] = kParams[P_MOTION].def;
+    }
+    s.slot = 0;   // the controls have moved
+    s.version = kStoreVersion;
+}
+
 void load(State *st)
 {
     Saved s;
     if (P->app_store_read(0, &s, sizeof s) != RESONA_OK || s.magic != kStoreMagic ||
-        s.version != kStoreVersion) {
+        (s.version != 1 && s.version != kStoreVersion)) {
         defaults(st->s);
         return;
     }
+    if (s.version == 1) upgrade(s);
     for (uint32_t m = 0; m < kModes; ++m) {
         for (uint32_t p = 0; p < P_COUNT; ++p) {
             const float v = s.value[m][p];
@@ -306,7 +315,7 @@ void load(State *st)
     }
     if (s.mode >= kModes) s.mode = 0;
     s.on = s.on ? 1 : 0;
-    if (s.slot >= kSlots) s.slot = 0;
+    if (s.slot >= slots(s.mode)) s.slot = 0;
     st->s = s;
 }
 
@@ -400,7 +409,7 @@ void draw_tile(const State *st, const resona_ui *ui, uint32_t slot)
 
     ui->rect(ui->ctx, x, y, kTileW, kTileH, edit ? kTileEdit : (sel ? kTileSel : kTile));
     if (sel) resona_ui_frame(ui, x, y, kTileW, kTileH, edit ? 3 : 2, kAmber);
-    ui->text(ui->ctx, x + 8, y + 8, 2, sel ? kAmber : kDim, label(st->s.mode, p));
+    ui->text(ui->ctx, x + 8, y + 8, 2, sel ? kAmber : kDim, kParams[p].name);
 
     // A ring of dots from 7 to 5 o'clock, lit up to the value.
     const uint32_t lit = 1u + (uint32_t)iround(travel(p, v) * 16.0f);
@@ -429,10 +438,10 @@ void draw_panel(const State *st, const resona_ui *ui)
     draw_chevron(ui, 8 + resona_ui_text_width(2, name) + 7, 10, kAmber);
 
     const uint32_t page = st->s.slot / kPerPage;
-    for (uint32_t pg = 0; pg < kSlots / kPerPage; ++pg) {
+    for (uint32_t pg = 0; pg < kSlotsMax / kPerPage; ++pg) {
         ui->rect(ui->ctx, 222 + (int32_t)pg * 10, 9, 6, 6, pg == page ? kAmber : kFaint);
     }
-    for (uint32_t i = page * kPerPage; i < (page + 1) * kPerPage; ++i) draw_tile(st, ui, i);
+    for (uint32_t i = page * kPerPage; i < (page + 1) * kPerPage && i < slots(st->s.mode); ++i) draw_tile(st, ui, i);
 }
 
 // --- List ----------------------------------------------------------------------------------
@@ -544,8 +553,7 @@ void draw_midi(const State *st, const resona_ui *ui)
         const int32_t x = k < 4 ? 10 : 165, yy = ty + (int32_t)(k % 4) * 13;
         P->format(line, sizeof line, "CC%d", (int)(kCcFirst + k));
         ui->text(ui->ctx, x, yy, 1, kInk, line);
-        if (p == P_HF_DAMP) P->format(line, sizeof line, "HF DAMP / AIR");
-        else if (p == P_LF_DAMP) P->format(line, sizeof line, "LF DAMP / SHIMMER");
+        if (p == P_SHIMMER) P->format(line, sizeof line, "SHIMMER (IN SHIMMER)");
         else P->format(line, sizeof line, "%s", kParams[p].name);
         ui->text(ui->ctx, x + 30, yy, 1, kDim, line);
     }
@@ -604,8 +612,8 @@ void adjust(State *st, int32_t detents)
 
 void choose_slot(State *st, int32_t detents)
 {
-    const int32_t n = (int32_t)st->s.slot + detents;
-    st->s.slot = (uint8_t)(n < 0 ? 0 : (n >= (int32_t)kSlots ? kSlots - 1 : n));
+    const int32_t n = (int32_t)st->s.slot + detents, last = (int32_t)slots(st->s.mode) - 1;
+    st->s.slot = (uint8_t)(n < 0 ? 0 : (n > last ? last : n));
     save_later();
 }
 
@@ -630,6 +638,7 @@ void set_mode(State *st, uint32_t m)
 {
     if (m >= kModes || m == st->s.mode) return;
     st->s.mode = (uint8_t)m;
+    if (st->s.slot >= slots(m)) st->s.slot = (uint8_t)(slots(m) - 1);
     send_all(st);
     save_later();
 }
@@ -749,6 +758,7 @@ void handle_midi(State *st, const uint8_t *m, uint32_t len)
         const uint32_t cc = m[1], v = m[2];
         if (cc >= kCcFirst && cc < kCcFirst + kCcControls) {
             const uint32_t p = kCcParam[cc - kCcFirst];
+            if (p == P_SHIMMER && st->s.mode != kShimmer) return;
             const float t = (float)v / 127.0f;
             float &x = st->s.value[st->s.mode][p];
             x = p == P_RATE ? kParams[p].min * exp2f_small(t * log2f_small(kParams[p].max / kParams[p].min))

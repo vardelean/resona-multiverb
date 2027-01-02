@@ -2,7 +2,7 @@
 
 Turns the Resona Box into a dedicated Multiverb reverb pedal. Pick a reverb from a list:
 four plates, seven rooms and halls, a spring, a cloud and a shimmer. Then adjust it with
-eight large controls on two pages of four. Each reverb remembers its own settings. Over MIDI,
+large controls on two pages. Each reverb remembers its own settings. Over MIDI,
 Program Change picks the reverb and CCs set the controls, and the **Multiverb Editor** shows
 everything on a computer or phone screen.
 
@@ -13,24 +13,24 @@ everything on a computer or phone screen.
 | Warm Plate | A smooth plate with a full low-mid, a gently darkening top and a slow, subtle movement in the tail. About two seconds at the default settings. |
 | Long Plate | The Warm Plate, ringing about 1.7 times as long, with a little more movement. |
 | Short Plate | A smaller, tighter Warm Plate that builds up faster and dies in under half the time. |
-| Silver Plate | A lighter, brighter-sounding plate: the deep bass is cut, so the tail sits in the mids and the highs. It rings longer than Warm Plate at the same Decay, while its very top fades a little sooner. |
-| Small Room | A lively small room, about 0.8 s, with a quick cluster of early reflections and an even tone from bass to treble. |
+| Silver Plate | A lighter, brighter-sounding plate: the deep bass is cut, so the tail sits in the mids. It rings longer than Warm Plate at the same Decay. |
+| Small Room | A lively small room, about 0.8 s, with a quick cluster of early reflections and a soft top. |
 | Large Room | A big room, about 3 s in the mids, that blooms over its first 40 ms; the lows and highs die sooner than the mids. |
-| Studio | A studio ambience of about 1.5 s: a 60 ms gap, then clear early reflections and an even, open tail. |
-| Hall | A mid-size hall, about 2.7 s, with early reflections close behind the note. |
+| Studio | A studio ambience of about 1.5 s: a 60 ms gap, then clear early reflections and an open tail that softens as it fades. |
+| Hall | A mid-size hall, about 2.7 s, full in the bass and soft on top, with early reflections close behind the note. |
 | Large Hall | A large concert hall, about 8 s, with a 48 ms gap, distinct early reflections and a long tail that darkens as it fades. |
 | Cavern | A huge stone space: about 11 s in the mids and even longer in the bass, a strong first reflection after about 50 ms and a dark tail. |
 | Slapback | A short room with strong slap echoes around 37–45 ms behind the note. |
 | Spring | A spring reverb: a train of chirping, "boingy" echoes every 14 ms, where the highs arrive later than the lows, then a smooth tail about 3 s long. The tone is mid-focused, with little deep bass or top end. |
 | Cloud | A soft, dense wash that swells in about 60 ms after the note and floats for about 5 s, warmest in the mids, with no distinct echoes. |
-| Shimmer | A swelling, even reverb (about 2.7 s at the default settings) with a glowing halo an octave above your notes, and fainter ones two and three octaves up, that rise slowly as the tail rings. Its first page has **SHIMMER** (how much halo there is) and **AIR** (the brightness of the halo; above 5 the halo also gets much stronger). MOTION adds a slow vibrato to the halo. |
+| Shimmer | A swelling, even reverb (about 2.7 s at the default settings) with a glowing halo an octave above your notes, and fainter ones two and three octaves up, that rise slowly as the tail rings. It has one more control, **SHIMMER** (how much halo there is), and TONE also sets the brightness of the halo. MOTION adds a slow vibrato to the halo. |
 
 The times are at the default settings; DECAY and SIZE change them in every reverb. All reverbs
 are level-matched, so the same MIX gives about the same amount of reverb in each.
 
 ## How to use it
 
-1. Install the **Multiverb** effect pack (`org.vard.multiverb`) on your Box first. This App
+1. Install the **Multiverb** effect pack (`org.vard.multiverb`), version 0.9.0 or later, on your Box first. This App
    plays it. Without it the guitar plays dry and the screen says **NO PACK**.
 2. Install this App. The Box starts in it, on the reverb you used last.
 3. **Choose a reverb:** hold the top encoder (SELECTOR) to open the reverb list. Turn it to move
@@ -71,20 +71,19 @@ show which page you are on.
 | --- | --- |
 | MIX | How much reverb you hear against the dry guitar, 0–100 % |
 | DECAY | How long the reverb lasts, 0–10 |
+| TONE | Dark to bright, 0–10. 5 is warm; lower softens the treble and makes it die sooner, higher opens the tail up |
 | SIZE | Size of the space, ×0.5 to ×2. A larger size also lengthens the decay |
 | PRE-DELAY | Gap before the reverb starts, 0–300 ms. It moves in 1 ms steps up to 50 ms, then in 5 ms steps |
-| HF DAMP | How fast the treble dies away, 0–10 |
-| LF DAMP | How the bass decays, 0–10 |
-| MOTION | Depth of the slow movement in the tail, 0–10 (0 = still) |
+| MOTION | Depth of the slow movement in the tail, 0–10 (0 = still, 3 = clean, higher = richer) |
 | RATE | Speed of that movement, ×0.25 to ×4 of the reverb's own speed |
 
-In **Shimmer**, the first page shows MIX, DECAY, **SHIMMER** and **AIR**, and the second page
-SIZE, PRE-DELAY, MOTION and RATE:
+The first page has MIX, DECAY, TONE and SIZE; the second PRE-DELAY, MOTION and RATE. In **Shimmer**
+the first page has **SHIMMER** in place of SIZE, which moves to the second page:
 
 | On screen | What it does |
 | --- | --- |
-| SHIMMER | How much of the octave-up shimmer is fed back into the reverb, 0–10 |
-| AIR | Brightness of the shimmer. Above 5 the octaves also build up more strongly |
+| SHIMMER | How much of the octave-up shimmer is fed back into the reverb, 0–10. Above 8 the octaves also build up strongly |
+| TONE | In Shimmer it also sets the brightness of the shimmer |
 | MOTION | In Shimmer it also adds a gentle vibrato to the shimmer |
 
 The status box at the top right shows **ON**, **BYPASS** or **NO PACK**. In the Resona Lab
@@ -105,8 +104,8 @@ encoder to go back. It is the Box's own MIDI channel setting, so it is kept when
 | CC 15 | DECAY |
 | CC 16 | SIZE |
 | CC 17 | PRE-DELAY |
-| CC 18 | HF DAMP (AIR in Shimmer) |
-| CC 19 | LF DAMP (SHIMMER in Shimmer) |
+| CC 18 | TONE |
+| CC 19 | SHIMMER (in Shimmer only) |
 | CC 20 | MOTION |
 | CC 21 | RATE |
 | CC 22 | Reverb on / off: 64–127 on, 0–63 bypass |
@@ -119,7 +118,7 @@ as most controllers show them; if yours counts from 0, Program 0 is Warm Plate.
 ## Editor
 
 The Multiverb Editor shows the whole pedal on a computer or phone: the reverbs as buttons,
-the eight controls as large knobs, on/off and the MIDI channel. It follows the Box both ways:
+the controls as large knobs, on/off and the MIDI channel. It follows the Box both ways:
 turn a knob on the Box and the editor follows, and what you change in the editor is saved on
 the Box as usual.
 
@@ -133,10 +132,11 @@ address to try it without a Box).
 
 Drag a knob up or down to turn it (hold Shift for fine steps), or use the mouse wheel or the
 arrow keys. Click a reverb to switch to it, and **ON** to bypass. The editor needs Multiverb App
-0.3.0 or later on the Box.
+0.4.0 or later on the Box.
 
 ## Changes
 
+- 0.4.0: One TONE control (dark to bright) replaces HF DAMP and LF DAMP, and sits on the first page. SHIMMER only shows in Shimmer, where TONE replaces AIR. MIDI: CC 18 is TONE, CC 19 SHIMMER. Needs Multiverb 0.9.0, which sounds warmer and cleaner. Your saved settings are carried over.
 - 0.3.1: The page lists the fourteen reverbs and what each sounds like.
 - 0.3.0: The Multiverb Editor (computer and phone) controls the App and follows it.
 - 0.2.0: MIDI control: Program Change chooses the reverb, CC 14–23 set the controls, on/off and the reverb. New MIDI page (SETUP at the end of the reverb list) to set the channel.

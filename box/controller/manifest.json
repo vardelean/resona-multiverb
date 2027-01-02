@@ -1,5 +1,5 @@
 {
-  "controllerVersion": "0.3.0",
+  "controllerVersion": "0.4.0",
   "enabled": true,
   "entries": {
     "mobile": "mobile/index.html",
@@ -19,7 +19,7 @@
   "target": {
     "appId": "org.vard.multiverb-app",
     "appName": "Multiverb App",
-    "appVersion": "0.3.1",
+    "appVersion": "0.4.0",
     "protocolVersion": 1
   },
   "version": 1

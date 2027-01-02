@@ -4,11 +4,15 @@
 //   SELECTOR  turn: move the selection       click: next page
 //   CUSTOMIZE turn: change the selected      click: press it     long press: reset it
 //
-// Page 1 shows the mode's name in place of the MODE knob's number; in Shimmer the two damping
-// knobs are labelled AIR and SHIMMER.
+// The knobs come in kOrder: the ones to reach for while playing are on page 1, which shows the
+// mode's name in place of the MODE knob's number. SHIMMER only acts in the Shimmer mode.
 #include "ui.h"
 
 #include "reverb.h"
+
+// The parameters in the order shown, four to a page.
+static const uint8_t kOrder[P_COUNT] = {P_MODE, P_DECAY, P_TONE, P_MIX,
+                                        P_SIZE, P_PREDELAY, P_MOTION, P_RATE, P_SHIMMER};
 
 // The mode the MODE knob points at.
 static uint32_t mode_index(float v)
@@ -35,7 +39,7 @@ void screen_init(Screen &s, const char *title)
 {
     s.form.init(title);
     for (uint32_t i = 0; i < P_COUNT; ++i) {
-        place_knob(s, i, i);
+        place_knob(s, kOrder[i], i);
     }
     s.form.settle();
 }
@@ -49,12 +53,6 @@ void screen_set(Screen &s, uint32_t index, float value)
 
 void screen_tick(Screen &s)
 {
-    // The two damping knobs' names in this mode: in a mode with a shimmer, HF DAMP is AIR and
-    // LF DAMP the shimmer amount (dsp.cpp). (The host's own parameter list shows the names
-    // from params.h, which cannot change with the mode, and cuts long ones short.)
-    const bool shim = mv::kModes[mode_index(s.knob[P_MODE].value())].sh.ratio > 0.0f;
-    s.knob[P_HF_DAMP].label_ = shim ? "AIR" : "HF DAMP";
-    s.knob[P_LF_DAMP].label_ = shim ? "SHIMMER" : "LF DAMP";
     s.form.tick();
 }
 
@@ -73,7 +71,8 @@ void screen_draw(const Screen &s, const resona_ui *ui)
 
 int screen_event(Screen &s, const resona_event &e)
 {
-    return s.form.handle(e);
+    const int at = s.form.handle(e);   // the knob's place on the form
+    return at >= 0 && at < (int)P_COUNT ? (int)kOrder[at] : -1;
 }
 
 float screen_value(const Screen &s, uint32_t index)

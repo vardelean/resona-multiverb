@@ -11,8 +11,8 @@ diffusers and an eight-line feedback delay network with separate decay times for
 mid and high bands. Spring adds a loop of dispersive all-passes for its chirping echoes;
 Shimmer adds an octave-up pitch shifter in the feedback. All modes are level-matched.
 
-Controls: Mode, Pre-delay, Decay, Size, Mix, HF Damp, LF Damp, Motion and Rate (in Shimmer,
-HF Damp is Air and LF Damp is Shimmer). See [dsp/README.md](dsp/README.md) for what each mode
+Controls: Mode, Decay, Tone, Mix, Size, Pre-delay, Motion and Rate, and Shimmer in the Shimmer mode.
+See [dsp/README.md](dsp/README.md) for what each mode
 and control does.
 
 **Multiverb App** (`box/`) turns the Box into a dedicated Multiverb pedal: choose a reverb

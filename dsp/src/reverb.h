@@ -55,7 +55,8 @@ constexpr uint32_t kSpringKMax = 8;     // their stretch at the most (6 at 48 kH
 constexpr float kSpringMaxMs = 20.0f;   // longest spring loop delay at the default Size
 constexpr float kShimMaxMs = 220.0f;    // longest pitch-shifter grain, with the vibrato's swing
 constexpr float kShimRefRt = 1.85f;     // mid decay time (s) at which Shim::gain applies
-constexpr float kAirBoost = 2.0f;      // shimmer feedback x (1 + this) at AIR 10
+constexpr float kShimBoost = 2.0f;      // shimmer feedback x (1 + this) at SHIMMER 10
+constexpr float kShimKnee = 0.8f;       // ... rising from this part of the knob's travel
 constexpr float kShimGainMax = 1.4f;    // most shimmer feedback gain, any knobs
 
 // FDN line lengths at Size x1, samples at 48 kHz (16.4 to 49.8 ms; no common factors).
@@ -95,22 +96,22 @@ constexpr uint32_t kTankSamples = line_capacity();                              
 constexpr uint32_t kSlowSamples =
     kPreSamples + kEarlySamples + kSpringSamples + diffuser_capacity() + kShimSamples; // PSRAM
 
-// How the DECAY, HF DAMP and LF DAMP knobs set the loop's decay rates (1 / RT60 per second,
-// at Size x1) (dsp.cpp applies them):
+// How the DECAY and TONE knobs set the loop's decay rates (1 / RT60 per second, at Size x1)
+// (dsp.cpp applies them):
 //   d    = dec * ln((10 + dec_off) / (DECAY + dec_off))   the part Decay sets
 //   mid  = d + mid_c
-//   low  = d * (low_k - low_lf * LF) + low_c + low_c_lf * LF
-//                                                   LF Damp lengthens (low_lf > 0) the low band;
-//                                                   low_c_lf > 0 shortens it at every Decay
-//   high = mid + hf_c + hf * HF
-//   loop high-pass at cut_hz * (LF / 5)^cut_exp
+//   low  = d * low_k + low_c
+//   high = mid (with its multiplier) + the mode's treble * 2^((5 - TONE) * kToneDamp)
+//   loop high-pass at cut_hz
 // dec_off 0 (the plates): endless at DECAY 0; > 0 keeps DECAY 0 finite.
 // The values are our band settings, not octave decay rates: the octaves see a mix of bands.
 struct Law {
-    float dec, mid_c, low_k, low_lf, low_c, hf_c, hf, cut_hz, cut_exp;
-    float dec_off;
-    float low_c_lf;      // 0 except Cloud
+    float dec, mid_c, low_k, low_c, cut_hz, dec_off;
 };
+constexpr float kToneMid = 5.0f;     // TONE at which the modes' own treble values apply
+constexpr float kToneDamp = 0.45f;   // octaves of treble loss per TONE step
+constexpr float kToneLp = 0.3f;      // octaves of wet low-pass corner per TONE step
+constexpr float kToneShim = 0.17f;   // octaves of shimmer low-pass corner per TONE step
 
 // A mode's built-in pre-delay and early reflections.
 struct Early {
@@ -142,7 +143,7 @@ struct Spring {
 struct Shim {
     float ratio;         // pitch ratio (2: an octave up)
     float grain_ms;      // shifter grain (at most kShimMaxMs - 2 x vib_ms)
-    float lp_hz;         // low-pass in the feedback path at AIR 0
+    float lp_hz;         // low-pass in the feedback path at TONE 0
     float gain;          // feedback gain at amount 1
     float vib_ms;        // vibrato on the shifted path at Motion 6.7: peak read-delay swing, ms
     float vib_hz;        // its rate at RATE x1
@@ -156,29 +157,24 @@ struct Voicing {
     float mod_rate[4];   // Hz, four slow LFOs at unrelated rates
     float wet_gain;      // output level of the wet signal
     float size_mul;      // delay lengths (and so decay times) x this; Size x size_mul <= kSizeMax
-    float dm_low, dm_mid, dm_high;   // decay times per band x this, on top of Size and the law
-                                     // (applied in dsp.cpp)
+    float dm_low, dm_mid;    // decay times per band x this, on top of Size and the law (dsp.cpp)
+    float treble;        // extra decay rate of the high band at TONE 5 (1/s at Size x1)
     float wet_cut;       // Hz, high-pass on the wet output (0: none)
     Law law;
     Early er;
-    float wet_lp;        // Hz, low-pass on the wet output (0: none)
+    float wet_lp;        // Hz, low-pass on the wet output at TONE 5
     Spring sp;           // spring loop (none if left out)
     Shim sh;             // shimmer (none if left out)
 };
 
-// Warm Plate's knob laws. The treble term is 0.133 per HF step in the 8 kHz octave, which
-// sees about 0.68 of the high band.
-constexpr Law kWarmLaw = {1.72f, 0.075f, 0.889f, 0.01775f, 0.09f, 0.0f, 0.1955f, 55.0f, 0.5f};
-constexpr Law kLongLaw = {1.72f, 0.075f, 0.889f, 0.01775f, 0.09f, 0.0f, 0.176f, 55.0f, 0.5f};
-// Silver Plate's: treble loss from about 2 kHz; LF Damp lengthens 250 Hz-1 kHz (a resonant
-// hump) and raises a steeper loop high-pass.
-constexpr Law kSilverLaw = {1.5f, 0.06f, 1.15f, 0.075f, 0.12f, 0.0f, 0.30f, 100.0f, 0.7f};
+// The plates' knob laws. Silver Plate's low band is longer and its loop high-pass higher.
+constexpr Law kWarmLaw = {1.720f, 0.075f, 0.7523f, 0.0900f, 68.3f, 0.00f};
+constexpr Law kSilverLaw = {1.500f, 0.060f, 0.5725f, 0.1200f, 135.3f, 0.00f};
 
-// The rooms and halls use Warm Plate's knob laws, with their own loop high-pass corner (at
-// LF 5) and per-band decay multipliers.
+// The rooms and halls use Warm Plate's knob laws, with their own loop high-pass corner.
 constexpr Law warm_law(float cut_hz)
 {
-    return {1.72f, 0.075f, 0.889f, 0.01775f, 0.09f, 0.0f, 0.1955f, cut_hz, 0.5f};
+    return {kWarmLaw.dec, kWarmLaw.mid_c, kWarmLaw.low_k, kWarmLaw.low_c, cut_hz, kWarmLaw.dec_off};
 }
 
 // Early reflections of the rooms and halls.
@@ -196,9 +192,8 @@ constexpr Early kCavernER = {53.0f, 2u, {0.0f, 2.9f}, {1.0f, -0.45f}, 1.0f, 0.0f
 constexpr Early kSlapbackER = {0.0f, 8u, {9.1f, 20.5f, 28.6f, 36.7f, 45.2f, 52.0f, 54.3f, 81.8f},
     {0.56f, -0.35f, 0.28f, -0.71f, 1.0f, -0.35f, 0.45f, -0.45f}, 0.45f, 0.15f, 0.6f, 8000.0f};
 
-// The Spring mode's knob laws: DECAY from about 1 s (flat) to 4 s, the mids longest; LF DAMP
-// shortens the bass, HF DAMP the treble, both mildly.
-constexpr Law kSpringLaw = {0.2f, 0.245f, 0.53f, -0.094f, 0.517f, 0.107f, 0.0117f, 55.0f, 0.0f, 0.3f};
+// The Spring mode's knob laws: DECAY from about 1 s (flat) to 4 s, the mids longest.
+constexpr Law kSpringLaw = {0.200f, 0.245f, 1.2538f, 0.5170f, 55.0f, 0.30f};
 // The spring itself: 16 stretched all-passes (K = 6: the chirps reach up to 4 kHz), a 0.6, an
 // echo about every 14 ms, each 1.4 dB weaker (gain 0.85), so they ring on under the tail.
 constexpr Spring kSpring = {16u, 0.6f, 13.32f, 0.85f, 0.75f, 0.0f, 0.0f};
@@ -208,41 +203,39 @@ constexpr Early kSpringER = {0.0f, 6u, {97.5f, 102.4f, 106.3f, 111.1f, 114.6f, 1
     {0.3f, 1.0f, -0.45f, 0.5f, -0.4f, 0.6f}, 0.25f, 0.8f, 0.0f, 9000.0f};
 
 // The Cloud mode's knob laws, at the mode's own Size (x1.5 at the default): DECAY about
-// 1.3 s / 3.7 s / 12 s at the mids
-// (min / mid / max); HF DAMP and LF DAMP each add a fixed loss in their band at every Decay.
-constexpr Law kCloudLaw = {0.484f, 0.112f, 1.0f, 0.0f, 0.20f, 0.27f, 0.155f, 55.0f, 0.2f, 1.35f, 0.08f};
+// 1.3 s / 3.7 s / 12 s at the mids (min / mid / max).
+constexpr Law kCloudLaw = {0.484f, 0.112f, 1.0000f, 0.8160f, 60.0f, 1.35f};
 // A slow swell: a built-in pre-delay and eight taps in the first 25 ms, all into the
 // diffusers, so the tail builds up for about 60-80 ms before it decays.
 constexpr Early kCloudER = {33.0f, 8u, {0.0f, 2.1f, 4.2f, 6.4f, 16.3f, 18.9f, 23.5f, 25.4f},
     {1.0f, 0.79f, -0.62f, 0.49f, -0.16f, 0.12f, -0.07f, 0.06f}, 0.0f, 1.0f, 0.0f, 12000.0f};
 
 // The Shimmer mode: Cloud's swell and laws, shorter (about 1.8 s at mid Decay), with an
-// octave-up shifter in the feedback; LF DAMP sets the shimmer amount and HF DAMP is AIR.
+// octave-up shifter in the feedback; the SHIMMER knob sets its amount.
 constexpr Early kShimmerER = {63.0f, 8u, {0.0f, 2.1f, 4.2f, 6.4f, 16.3f, 18.9f, 23.5f, 25.4f},
     {1.0f, 0.79f, -0.62f, 0.49f, -0.16f, 0.12f, -0.07f, 0.06f}, 0.0f, 1.0f, 0.0f, 12000.0f};
 constexpr Shim kShimmer = {2.0f, 200.0f, 5000.0f, 0.33f, 1.5f, 0.61f};
-// Cloud's Decay law, but flat at HF 0 and a flat bass (the bass follows LF 5 here, as LF DAMP
-// sets the shimmer).
-constexpr Law kShimmerLaw = {0.484f, 0.112f, 1.0f, 0.0f, 0.112f, 0.02f, 0.155f, 20.0f, 0.2f, 1.35f, 0.0f};
+// Cloud's Decay law with a flat bass.
+constexpr Law kShimmerLaw = {0.484f, 0.112f, 1.0000f, 0.1120f, 20.0f, 1.35f};
 
 constexpr uint32_t kModeCount = 14;
 // The modes in MODE order. Long and Short Plate are variations of Warm Plate.
 constexpr Voicing kModes[kModeCount] = {
-    // diff   f_low   f_high   mod   LFO rates                    wet   size  dm_low dm_mid dm_high wet_cut law, early
-    {0.62f, 300.0f, 4000.0f, 0.2f, {0.73f, 1.07f, 1.41f, 1.93f}, 0.800f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, kWarmLaw, kNoEarly},     // Warm Plate
-    {0.62f, 300.0f, 4000.0f, 0.24f, {0.61f, 0.89f, 1.23f, 1.67f}, 0.530f, 1.0f, 1.7f, 1.7f, 1.7f, 0.0f, kLongLaw, kNoEarly},    // Long Plate
-    {0.66f, 300.0f, 4000.0f, 0.15f, {0.83f, 1.21f, 1.59f, 2.17f}, 1.525f, 0.7f, 0.6f, 0.6f, 0.6f, 0.0f, kWarmLaw, kNoEarly},    // Short Plate
-    {0.60f, 800.0f, 4000.0f, 0.24f, {0.79f, 1.13f, 1.51f, 2.03f}, 1.254f, 1.0f, 1.0f, 1.0f, 1.0f, 95.0f, kSilverLaw, kNoEarly}, // Silver Plate
-    {0.70f, 300.0f, 4000.0f, 0.1f, {0.71f, 1.03f, 1.37f, 1.87f}, 0.709f, 0.5f, 0.64f, 0.87f, 1.63f, 0.0f, warm_law(25.0f), kSmallRoomER},  // Small Room
-    {0.72f, 300.0f, 4000.0f, 0.12f, {0.67f, 0.97f, 1.31f, 1.79f}, 0.670f, 1.0f, 0.85f, 1.73f, 1.06f, 0.0f, warm_law(35.0f), kLargeRoomER}, // Large Room
-    {0.65f, 300.0f, 4000.0f, 0.12f, {0.77f, 1.11f, 1.47f, 1.97f}, 0.709f, 0.8f, 0.80f, 0.97f, 1.75f, 0.0f, warm_law(20.0f), kStudioER},    // Studio
-    {0.68f, 300.0f, 4000.0f, 0.15f, {0.63f, 0.93f, 1.27f, 1.73f}, 0.443f, 1.0f, 0.98f, 1.46f, 2.15f, 0.0f, warm_law(30.0f), kHallER},      // Hall
-    {0.62f, 300.0f, 6000.0f, 0.15f, {0.59f, 0.83f, 1.19f, 1.61f}, 0.909f, 1.125f, 3.2f, 3.8f, 1.04f, 0.0f, warm_law(20.0f), kLargeHallER}, // Large Hall
-    {0.70f, 300.0f, 5000.0f, 0.1f, {0.53f, 0.79f, 1.09f, 1.53f}, 0.568f, 1.125f, 7.467f, 4.4f, 1.067f, 0.0f, warm_law(15.0f), kCavernER},      // Cavern
-    {0.35f, 300.0f, 4000.0f, 0.1f, {0.81f, 1.17f, 1.53f, 2.07f}, 1.039f, 0.6f, 1.15f, 1.40f, 1.94f, 0.0f, warm_law(30.0f), kSlapbackER},   // Slapback
-    {0.6f, 250.0f, 3000.0f, 0.22f, {0.69f, 1.01f, 1.33f, 1.81f}, 0.876f, 0.746f, 0.95f, 1.22f, 0.86f, 300.0f, kSpringLaw, kSpringER, 2200.0f, kSpring},   // Spring
-    {0.72f, 200.0f, 4500.0f, 0.25f, {0.37f, 0.53f, 0.79f, 1.13f}, 0.888f, 1.125f, 1.13f, 1.13f, 1.13f, 80.0f, kCloudLaw, kCloudER, 9000.0f},   // Cloud
-    {0.72f, 200.0f, 4500.0f, 0.45f, {0.43f, 0.61f, 0.89f, 1.27f}, 0.862f, 1.125f, 0.515f, 0.515f, 0.515f, 80.0f, kShimmerLaw, kShimmerER, 9000.0f, {}, kShimmer},   // Shimmer
+    // diff   f_low   f_high   mod   LFO rates                    wet   size  dm_low dm_mid treble wet_cut law, early, wet_lp
+    {0.62f, 300.0f, 4000.0f, 0.2f, {0.73f, 1.07f, 1.41f, 1.93f}, 0.782f, 1.0f, 1.0f, 1.0f, 2.6f, 0.0f, kWarmLaw, kNoEarly, 5500.0f}, // Warm Plate
+    {0.62f, 300.0f, 4000.0f, 0.24f, {0.61f, 0.89f, 1.23f, 1.67f}, 0.512f, 1.0f, 1.7f, 1.7f, 2.00f, 0.0f, kWarmLaw, kNoEarly, 5500.0f},    // Long Plate
+    {0.66f, 300.0f, 4000.0f, 0.15f, {0.83f, 1.21f, 1.59f, 2.17f}, 1.525f, 0.7f, 0.6f, 0.6f, 3.0f, 0.0f, kWarmLaw, kNoEarly, 5500.0f},    // Short Plate
+    {0.60f, 800.0f, 4000.0f, 0.24f, {0.79f, 1.13f, 1.51f, 2.03f}, 1.254f, 1.0f, 1.0f, 1.0f, 2.4f, 95.0f, kSilverLaw, kNoEarly, 7000.0f}, // Silver Plate
+    {0.70f, 300.0f, 4000.0f, 0.1f, {0.71f, 1.03f, 1.37f, 1.87f}, 0.709f, 0.5f, 0.64f, 0.87f, 1.60f, 0.0f, warm_law(31.0f), kSmallRoomER, 5000.0f},  // Small Room
+    {0.72f, 300.0f, 4000.0f, 0.12f, {0.67f, 0.97f, 1.31f, 1.79f}, 0.641f, 1.0f, 1.100f, 1.73f, 3.4f, 0.0f, warm_law(30.0f), kLargeRoomER, 4500.0f}, // Large Room
+    {0.65f, 300.0f, 4000.0f, 0.12f, {0.77f, 1.11f, 1.47f, 1.97f}, 0.709f, 0.8f, 0.900f, 0.97f, 2.0f, 0.0f, warm_law(24.8f), kStudioER, 5000.0f},    // Studio
+    {0.68f, 300.0f, 4000.0f, 0.15f, {0.63f, 0.93f, 1.27f, 1.73f}, 0.428f, 1.0f, 1.250f, 1.46f, 3.4f, 0.0f, warm_law(28.0f), kHallER, 4500.0f},      // Hall
+    {0.62f, 300.0f, 6000.0f, 0.15f, {0.59f, 0.83f, 1.19f, 1.61f}, 0.983f, 1.125f, 3.2f, 3.8f, 2.6f, 0.0f, warm_law(24.8f), kLargeHallER, 4500.0f}, // Large Hall
+    {0.70f, 300.0f, 5000.0f, 0.1f, {0.53f, 0.79f, 1.09f, 1.53f}, 0.596f, 1.125f, 7.467f, 4.4f, 3.0f, 0.0f, warm_law(18.6f), kCavernER, 4000.0f},      // Cavern
+    {0.35f, 300.0f, 4000.0f, 0.1f, {0.81f, 1.17f, 1.53f, 2.07f}, 1.080f, 0.6f, 1.15f, 1.40f, 1.60f, 0.0f, warm_law(37.2f), kSlapbackER, 5000.0f},   // Slapback
+    {0.6f, 250.0f, 3000.0f, 0.22f, {0.69f, 1.01f, 1.33f, 1.81f}, 0.876f, 0.746f, 0.95f, 1.22f, 0.60f, 300.0f, kSpringLaw, kSpringER, 2200.0f, kSpring},   // Spring
+    {0.72f, 200.0f, 4500.0f, 0.35f, {0.37f, 0.53f, 0.79f, 1.13f}, 0.911f, 1.125f, 1.13f, 1.13f, 1.8f, 80.0f, kCloudLaw, kCloudER, 5500.0f},   // Cloud
+    {0.72f, 200.0f, 4500.0f, 0.45f, {0.43f, 0.61f, 0.89f, 1.27f}, 0.834f, 1.125f, 0.515f, 0.515f, 0.70f, 80.0f, kShimmerLaw, kShimmerER, 7000.0f, {}, kShimmer},   // Shimmer
 };
 constexpr const char *const kModeNames[kModeCount] = {
     "WARM PLATE", "LONG PLATE", "SHORT PLATE", "SILVER PLATE", "SMALL ROOM", "LARGE ROOM",
@@ -426,17 +419,17 @@ struct Reverb {
     BandDamp damp[kLines];
     HighPass cut[kLines];
     HighPass wet_hp;           // v.wet_cut, if set
-    LowPass wet_lp;            // v.wet_lp, if set
+    LowPass wet_lp;            // v.wet_lp, moved by TONE
     Ring spring;               // the spring loop's delay
     float ap[kSpringStages][kSpringKMax];   // the stretched all-passes' states
     uint32_t ap_k, ap_i;       // their stretch K, and the shared read/write slot (0..K-1)
     float sp_fb;               // the spring loop's last output
     Ring shift;                // the pitch shifter's delay
-    LowPass sh_lp;             // low-pass in the shimmer feedback (AIR)
+    LowPass sh_lp;             // low-pass in the shimmer feedback
     Rotor sh_lfo;              // vibrato on the shifted path
-    float sh_air;              // AIR knob, 0..10
-    float sh_airg;             // feedback gain from AIR: 1 up to 5, more above
-    float sh_szk;              // AIR's boost x this: (Size / 1.34)^2 below the default Size
+    float tone;                // TONE knob, 0..10
+    float sh_boost;            // extra feedback gain near the top of SHIMMER, 0..kShimBoost
+    float sh_szk;              // that boost x this: (Size / 1.34)^2 below the default Size
     float sh_phase;            // grain phase, 0..1
     float sh_fb;               // the shifted output, into the input on the next sample
     float sh_amount;           // 0..1, from the mode's shimmer knob
@@ -488,8 +481,8 @@ struct Reverb {
         motion = 1.0f;
         sh_amount = 0.0f;
         sh_comp = 1.0f;
-        sh_air = 4.8f;
-        sh_airg = 1.0f;
+        tone = kToneMid;
+        sh_boost = 0.0f;
         sh_szk = 1.0f;
         rate_mul = 1.0f;
         set_voicing(voicing);
@@ -582,8 +575,7 @@ struct Reverb {
         }
         set_mod_rate(rate_mul);
         wet_hp.set(v.wet_cut > 0.0f ? v.wet_cut : 20.0f, rate);
-        wet_lp.set(v.wet_lp > 0.0f ? v.wet_lp : 20000.0f, rate);
-        set_air(sh_air);
+        set_tone(tone);
         {
             const float k = 6.0f * rate_scale + 0.5f;
             ap_k = k < 1.0f ? 1u : (k > (float)kSpringKMax ? kSpringKMax : (uint32_t)k);
@@ -600,7 +592,14 @@ struct Reverb {
         update_damping();
     }
 
-    void set_shimmer(float amount) { sh_amount = clampf(amount, 0.0f, 1.0f); }
+    // SHIMMER, 0..1: the level of the shimmer's feedback; near the top the octaves also build up.
+    void set_shimmer(float x)
+    {
+        x = clampf(x, 0.0f, 1.0f);
+        sh_amount = resona_sqrtf(x);
+        const float a = x > kShimKnee ? (x - kShimKnee) / (1.0f - kShimKnee) : 0.0f;
+        sh_boost = kShimBoost * a * a;
+    }
 
     // RATE: every modulation rate x k (the mode's own rates at 1).
     void set_mod_rate(float k)
@@ -610,20 +609,13 @@ struct Reverb {
         sh_lfo.set_rate(v.sh.vib_hz * rate_mul, rate);
     }
 
-    // AIR (in a mode with a shimmer): the shimmer path's low-pass, the mode's lp_hz at 0 to
-    // 3.2 x that at 10: the higher, the more of the upper octaves survive each pass.
-    void set_air(float air)
+    // TONE: the low-pass on the wet signal, and the one in the shimmer's feedback. (The treble's
+    // decay follows TONE as well: dsp.cpp.)
+    void set_tone(float x)
     {
-        sh_air = clampf(air, 0.0f, 10.0f);
-        const float hz = v.sh.lp_hz > 0.0f ? v.sh.lp_hz * resona_exp2f(sh_air * 0.17f) : 20000.0f;
-        sh_lp.set(clampf(hz, 800.0f, 18000.0f), rate);
-        // It also opens the wet low-pass, an octave from 0 to 10.
-        if (v.sh.ratio > 0.0f && v.wet_lp > 0.0f) {
-            wet_lp.set(clampf(v.wet_lp * resona_exp2f(sh_air * 0.1f), 100.0f, 0.45f * rate), rate);
-        }
-        // Above 5 it also feeds the loop harder, with (AIR - 5)^2.
-        const float a = sh_air > 5.0f ? (sh_air - 5.0f) * 0.2f : 0.0f;
-        sh_airg = 1.0f + kAirBoost * a * a;
+        tone = clampf(x, 0.0f, 10.0f);
+        wet_lp.set(clampf(v.wet_lp * resona_exp2f((tone - kToneMid) * kToneLp), 100.0f, 18000.0f), rate);
+        sh_lp.set(clampf(v.sh.lp_hz * resona_exp2f(tone * kToneShim), 800.0f, 18000.0f), rate);
     }
 
     void set_pre_delay(float ms)
@@ -663,7 +655,7 @@ struct Reverb {
         // with the decay time): scale the feedback so each octave keeps the same level step
         // (about -19 dB per pass at full shimmer) at any Decay.
         sh_comp = clampf(resona_sqrtf(kShimRefRt / rt_mid), 0.2f, 1.0f);
-        // A smaller Size sends more around the loop at once: there AIR's boost would make it grow.
+        // A smaller Size sends more around the loop at once: there SHIMMER's boost would make it grow.
         {
             const float k = clampf(size / kTapSize, 0.0f, 1.0f);
             sh_szk = k * k;
@@ -773,13 +765,13 @@ struct Reverb {
             const float y = w1 * shift.read_hermite(base + D * (1.0f - sh_phase)) +
                             (1.0f - w1) * shift.read_hermite(base + D * (1.0f - p2));
             // the loop gain, capped: a small Size with everything at full would otherwise grow
-            const float g = v.sh.gain * sh_amount * sh_comp * (1.0f + (sh_airg - 1.0f) * sh_szk);
+            const float g = v.sh.gain * sh_amount * sh_comp * (1.0f + sh_boost * sh_szk);
             sh_fb = clampf(sh_lp.process(y) * (g < kShimGainMax ? g : kShimGainMax), -4.0f, 4.0f);
         }
 
         wet = (wet + v.er.out * er_s + v.sp.out * sp) * v.wet_gain;
         if (v.wet_cut > 0.0f) wet = wet_hp.process(wet);
-        return v.wet_lp > 0.0f ? wet_lp.process(wet) : wet;
+        return wet_lp.process(wet);
     }
 
     void block_end()   // once a block: keep the LFO phasors on the unit circle

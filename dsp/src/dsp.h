@@ -17,7 +17,7 @@ struct Dsp {
     mv::Reverb verb;
     float dry_gain, wet_gain;          // targets, from MIX
     float dry_cur, wet_cur, smooth;    // smoothed per sample
-    float decay, hf, lf;               // knob values (DECAY, HF DAMP, LF DAMP)
+    float decay, tone;                 // knob values (DECAY, TONE)
     uint32_t mode, mode_tgt;           // the running mode, and the one MODE asks for
     float xfade, xstep;                // wet fade for a mode change: 1 = full, steps per sample
     bool clearing;                     // mode change: delay memory being cleared, block by block

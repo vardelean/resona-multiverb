@@ -26,24 +26,18 @@ export const PARAMS = {
   2: {key: 'decay', name: 'Decay', min: 0, max: 10, def: 7.1, unit: '', decimals: 1, step: 0.1},
   3: {key: 'size', name: 'Size', min: 0.5, max: 2, def: 1.34, unit: '×', decimals: 2, step: 0.01},
   4: {key: 'mix', name: 'Mix', min: 0, max: 100, def: 20, unit: '%', decimals: 0, step: 1},
-  5: {key: 'hf', name: 'HF Damp', min: 0, max: 10, def: 4.8, unit: '', decimals: 1, step: 0.1},
-  6: {key: 'lf', name: 'LF Damp', min: 0, max: 10, def: 7.7, unit: '', decimals: 1, step: 0.1},
-  7: {key: 'motion', name: 'Motion', min: 0, max: 10, def: 6.7, unit: '', decimals: 1, step: 0.1},
+  5: {key: 'tone', name: 'Tone', min: 0, max: 10, def: 5, unit: '', decimals: 1, step: 0.1},
+  6: {key: 'shimmer', name: 'Shimmer', min: 0, max: 10, def: 7.7, unit: '', decimals: 1, step: 0.1},
+  7: {key: 'motion', name: 'Motion', min: 0, max: 10, def: 3, unit: '', decimals: 1, step: 0.1},
   8: {key: 'rate', name: 'Rate', min: 0.25, max: 4, def: 1, unit: '×', decimals: 2, step: 0.01, log: true},
 };
-export const P = Object.freeze({predelay: 1, decay: 2, size: 3, mix: 4, hf: 5, lf: 6, motion: 7, rate: 8});
+export const P = Object.freeze({predelay: 1, decay: 2, size: 3, mix: 4, tone: 5, shimmer: 6, motion: 7, rate: 8});
 
-// The order the controls are shown in, as on the box (Shimmer brings its own two forward).
+// The order the controls are shown in, as on the box (only Shimmer has the Shimmer control).
 export function layout(mode) {
   return mode === SHIMMER
-    ? [P.mix, P.decay, P.lf, P.hf, P.size, P.predelay, P.motion, P.rate]
-    : [P.mix, P.decay, P.size, P.predelay, P.hf, P.lf, P.motion, P.rate];
-}
-
-export function label(mode, p) {
-  if (mode === SHIMMER && p === P.hf) return 'Air';
-  if (mode === SHIMMER && p === P.lf) return 'Shimmer';
-  return PARAMS[p].name;
+    ? [P.mix, P.decay, P.tone, P.shimmer, P.size, P.predelay, P.motion, P.rate]
+    : [P.mix, P.decay, P.tone, P.size, P.predelay, P.motion, P.rate];
 }
 
 const frame = (cmd, data = []) => [0xf0, ...SX_ID, SX_VERSION, cmd, ...data, 0xf7];

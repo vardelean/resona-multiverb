@@ -48,7 +48,7 @@ export class EditorState extends EventTarget {
     const answered = new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.#hello = null;
-        reject(Error('The Box did not answer. Install Multiverb App 0.3.0 or later on it.'));
+        reject(Error('The Box did not answer. Install Multiverb App 0.4.0 or later on it.'));
       }, HELLO_TIMEOUT_MS);
       this.#hello = {resolve: () => { clearTimeout(timer); resolve(); }};
     });
